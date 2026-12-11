@@ -1,0 +1,94 @@
+name: render
+# Renders one Blender job (jobs/<slug>/) on GitHub runners in parallel chunks.
+# Start: push a change to jobs/<slug>/RENDER, or run manually with the job slug.
+# Output: branch render-out, jobs/<slug>/chunks/NN.mp4 (+ jobs/<slug>/DONE when every chunk is in).
+on:
+  push:
+    paths: ['jobs/*/RENDER']
+  workflow_dispatch:
+    inputs:
+      job: { description: 'job slug (folder under jobs/)', required: true }
+permissions:
+  contents: write
+concurrency: { group: 'render-${{ github.ref }}-${{ inputs.job || github.sha }}', cancel-in-progress: false }
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      job: ${{ steps.p.outputs.job }}
+      matrix: ${{ steps.p.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - id: p
+        env:
+          INPUT_JOB: ${{ inputs.job }}
+          BEFORE: ${{ github.event.before }}
+        run: |
+          if [ -n "$INPUT_JOB" ]; then JOB="$INPUT_JOB"; else
+            if [ -n "$BEFORE" ] && git cat-file -e "$BEFORE" 2>/dev/null; then RANGE="$BEFORE..HEAD"; else RANGE="HEAD~1..HEAD"; fi
+            JOB=$(git diff --name-only $RANGE -- 'jobs/*/RENDER' 2>/dev/null | head -1 | cut -d/ -f2)
+            [ -z "$JOB" ] && JOB=$(git show --name-only --format= HEAD -- 'jobs/*/RENDER' | head -1 | cut -d/ -f2)
+          fi
+          case "$JOB" in ''|*[!a-zA-Z0-9._-]*) echo "bad job '$JOB'"; exit 1;; esac
+          test -f "jobs/$JOB/scene.py" && test -f "jobs/$JOB/RENDER"
+          echo "job=$JOB" >> $GITHUB_OUTPUT
+          python3 - "$JOB" >> $GITHUB_OUTPUT <<'PY'
+          import json, sys
+          job = sys.argv[1]; c = json.load(open(f"jobs/{job}/RENDER"))
+          n, k = int(c["frames"]), max(1, min(20, int(c.get("chunks", 20))))
+          size = -(-n // k); rows = []
+          for i in range(k):
+              s = 1 + i * size; e = min(n, s + size - 1)
+              if s <= e: rows.append({"i": i, "s": s, "e": e})
+          print("matrix=" + json.dumps({"include": rows}))
+          PY
+  chunk:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plan.outputs.matrix) }}
+    env:
+      JOB: ${{ needs.plan.outputs.job }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.13' }
+      - name: Install ffmpeg and headless Blender (bpy)
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+          pip install -q bpy==5.3.1
+      - name: Render frames ${{ matrix.s }}-${{ matrix.e }}
+        run: |
+          read W H S FPS < <(python3 -c "import json;c=json.load(open('jobs/$JOB/RENDER'));print(*c.get('res',[1080,1920]),c.get('samples',32),c.get('fps',60))")
+          python "jobs/$JOB/scene.py" frames ${{ matrix.s }} ${{ matrix.e }} --res $W $H --samples $S
+          N=$(printf %02d ${{ matrix.i }})
+          ffmpeg -y -loglevel error -framerate $FPS -start_number ${{ matrix.s }} -i frames/f%04d.png \
+            -c:v libx264 -crf 10 -preset slow -pix_fmt yuv420p chunk_$N.mp4
+      - name: Publish chunk to branch render-out
+        run: |
+          N=$(printf %02d ${{ matrix.i }})
+          git config user.name "render-bot"; git config user.email "render-bot@users.noreply.github.com"
+          mv chunk_$N.mp4 /tmp/
+          for k in 1 2 3 4 5 6 7 8; do
+            rm -rf /tmp/out && mkdir /tmp/out && cd /tmp/out && git init -q && git remote add origin "$(git -C $GITHUB_WORKSPACE remote get-url origin)"
+            git -c http.extraheader="$(git -C $GITHUB_WORKSPACE config --get http.https://github.com/.extraheader)" fetch -q --depth 1 origin render-out && git checkout -q -B render-out FETCH_HEAD || git checkout -q --orphan render-out
+            mkdir -p jobs/$JOB/chunks && cp /tmp/chunk_$N.mp4 jobs/$JOB/chunks/$N.mp4
+            git add jobs/$JOB/chunks/$N.mp4 && git commit -qm "$JOB chunk $N"
+            git -c http.extraheader="$(git -C $GITHUB_WORKSPACE config --get http.https://github.com/.extraheader)" push -q origin render-out && break
+            cd $GITHUB_WORKSPACE; sleep $((RANDOM % 15 + 5))
+          done
+  done:
+    needs: [plan, chunk]
+    runs-on: ubuntu-latest
+    env:
+      JOB: ${{ needs.plan.outputs.job }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: render-out, fetch-depth: 1 }
+      - run: |
+          git config user.name "render-bot"; git config user.email "render-bot@users.noreply.github.com"
+          ls jobs/$JOB/chunks > jobs/$JOB/DONE; date -u >> jobs/$JOB/DONE
+          git add jobs/$JOB/DONE && git commit -qm "$JOB done" && git push -q origin render-out
