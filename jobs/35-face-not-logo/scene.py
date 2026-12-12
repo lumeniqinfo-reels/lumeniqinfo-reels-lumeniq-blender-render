@@ -248,7 +248,7 @@ def vlerp(a, b, x): return Vector(a).lerp(Vector(b), x)
 
 def shot_cam(t):
     if t < S2:   # Leela behind the counter, her logo reel in the foreground
-        x = eo(prog(t, -0.3, S2 + 0.3)); return vlerp((0.7, -6.9, 2.7), (0.45, -5.9, 2.65), x), vlerp((0.3, 0, 2.55), (0.4, 0, 2.5), x), 30
+        x = eo(prog(t, -0.3, S2 + 0.3)); return vlerp((0.35, -4.9, 2.7), (0.28, -4.55, 2.68), x), vlerp((-0.02, 0.9, 2.42), (-0.05, 0.9, 2.45), x), 42
     if t < S3:   # track along three reels: same logo every time
         x = eio(prog(t, S2, S3 - S2)); return vlerp((-1.8, -6.6, 2.75), (1.4, -6.6, 2.75), x), vlerp((-1.0, -2.3, 2.6), (0.9, -2.3, 2.6), x), 38
     if t < S4:   # wide on the reels: everyone scrolls past
@@ -276,7 +276,8 @@ def pose(t):
     if t < S2:               # shocked: hands to her head
         s = spring(t, -0.3, 12, 0.4)
         armL = (math.radians(-40 * s), math.radians(150 * s), 0); armR = (math.radians(-40 * s), math.radians(-150 * s), 0)
-        mouth.scale = (1.0, 0.5, 1.3); head.rotation_euler = (math.radians(6 * math.sin(t * 9) * s), 0, 0)
+        mouth.scale = (1.0, 0.5, 1.3); head.rotation_euler = (math.radians(-6), 0, math.radians(16 * math.sin(2 * math.pi * 2.1 * t) * s))
+        body.location.z += 0.04 * abs(math.sin(2 * math.pi * 1.05 * t))
     elif S4 <= t < S5:       # pouring, smiling, looking up at us
         r = spring(t, S4 - 0.2, 10, 0.6)
         armR = (math.radians(-72 * r), math.radians(10 * r), 0)
@@ -309,14 +310,14 @@ def pose(t):
     show = t < S4
     for i, p in enumerate(PH):
         if not show: p.scale = (0, 0, 0); continue
-        if t < S2: s = 0.6 if i == 2 else 0.0                         # only her latest reel in shot 1 (foreground right)
+        if t < S2: s = 0.42 if i == 2 else 0.0                         # only her latest reel in shot 1 (foreground right)
         else: s = back(prog(t, S2 + 0.05 + 0.25 * [1, 0, 2][i], 0.3)) if i != 2 else 1.0
         p.scale = (s, s, s)
-        p.location = Vector(((-1.45, 0.0, 1.45)[i], -2.3, 2.6)) if t >= S2 else Vector((1.0, -3.4, 2.2))
-        p.rotation_euler = (0, 0, math.radians(-12)) if t < S2 else (0, 0, 0)
+        p.location = Vector(((-1.45, 0.0, 1.45)[i], -2.3, 2.6)) if t >= S2 else Vector((0.42, -2.35, 1.95))
+        p.rotation_euler = (0, 0, math.radians(-14)) if t < S2 else (0, 0, 0)
         for j, c in enumerate(CARDS[i]):
             if t < S3:
-                c.location = Vector((0, -0.09, 0 if j == 0 else -2.6)); c.rotation_euler = (0, math.radians(8 * math.sin(t * 1.3)), 0)
+                c.location = Vector((0, -0.09, 0 if j == 0 else -2.6)); c.rotation_euler = (0, math.radians(25 * math.sin(t * 3.0)) if t < S2 else math.radians(8 * math.sin(t * 1.3)), 0)
             else:                                                       # swipe up, again and again
                 u = (t - S3 - 0.12 * i) / 0.42
                 k = math.floor(u); f = eio(u - k) if u > 0 else 0.0
