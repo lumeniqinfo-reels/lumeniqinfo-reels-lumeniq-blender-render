@@ -92,6 +92,7 @@ M = dict(
     gold=mat('gold', (1.0, 0.72, 0.2), 0.25, 0.9),
     goldg=mat('goldg', (1.0, 0.58, 0.06), 0.3, emit=1.1),
     tin=mat('tin', (0.6, 0.62, 0.64), 0.3, 1.0),
+    blade=mat('blade', (0.85, 0.87, 0.9), 0.15, 1.0, emit=0.25),
     kraft=mat('kraft', (0.62, 0.42, 0.24), 0.8),
     stem=mat('stem', (0.1, 0.42, 0.12), 0.5),
     leaf=mat('leaf', (0.14, 0.5, 0.16), 0.5),
@@ -212,8 +213,8 @@ tip = cyl((0, 0, 0), 0.018, 0.09, M['stem'], None, verts=8)
 sciss = empty((0, 0, 0)); SCS = 2.3
 for sgn in (-1, 1):
     bl = empty((0, 0, 0), sciss)
-    cube((0.12, 0, 0), (0.12, 0.012, 0.018), M['tin'], bl)
-    torus((-0.06, 0, 0.0), 0.045, 0.012, M['f3'], bl, rot=(math.pi / 2, 0, 0))
+    cube((-0.12, 0, 0), (0.12, 0.012, 0.016), M['blade'], bl)
+    torus((0.07, 0, 0.0), 0.05, 0.014, M['f1'], bl, rot=(math.pi / 2, 0, 0))
     bl['sgn'] = sgn
 blades = [c for c in sciss.children]
 VASE = Vector((-0.05, -0.05, COUNTER_Z + 0.06))
@@ -226,7 +227,7 @@ for k in range(3):
     a_ = 2 * math.pi * k / 3
     l = cyl((0.25 * math.cos(a_), 0.25 * math.sin(a_), 0.85), 0.02, 1.75, M['dark'], tri, verts=6)
     l.rotation_euler = (math.radians(-8) * math.sin(a_), math.radians(8) * math.cos(a_), 0)
-tph = empty((0, 0, 1.95), tri)
+tph = empty((0, 0, 1.95), tri); tph.scale = (0.8, 0.8, 0.8)
 cube((0, 0, 0), (0.17, 0.02, 0.33), M['phone'], tph, bevel=0.03)
 recdot = uvs((0.08, 0.03, 0.25), 0.035, M['rec'], tph)
 tph.rotation_euler = (0, 0, math.radians(195))
@@ -423,10 +424,10 @@ def pose(t):
         stem_bot = held + Vector((0, 0, -0.42))
         if t < S5 and t < W_SNIP + 0.6:
             app = eo(prog(t, S4 + 0.05, 0.35))
-            sciss.location = (stem_bot + Vector((0.55, -0.15, -0.05))).lerp(stem_bot + Vector((0.06, -0.02, 0.0)), app)
+            sciss.location = (stem_bot + Vector((0.9, -0.25, -0.05))).lerp(stem_bot + Vector((0.38, -0.1, 0.02)), app)
             close = 1 - eio(prog(t, W_SNIP - 0.15, 0.15)) + eio(prog(t, W_SNIP + 0.05, 0.15))
-            sciss.rotation_euler = (math.radians(90), 0, math.radians(180))
-            for bl in blades: bl.rotation_euler = (0, math.radians(bl['sgn'] * 16 * clamp(close)), 0)
+            sciss.rotation_euler = (0, math.radians(10), 0)
+            for bl in blades: bl.rotation_euler = (0, math.radians(bl['sgn'] * 24 * clamp(close)), 0)
             show(sciss, SCS * (1 - eio(prog(t, W_SNIP + 0.35, 0.25))))
         else: show(sciss, 0)
         if S4 <= t < S5 and t >= W_SNIP:
