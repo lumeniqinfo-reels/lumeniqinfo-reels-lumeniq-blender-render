@@ -37,9 +37,10 @@ jobs:
           import json, sys
           job = sys.argv[1]; c = json.load(open(f"jobs/{job}/RENDER"))
           n, k = int(c["frames"]), max(1, min(20, int(c.get("chunks", 20))))
-          size = -(-n // k); rows = []
+          f0 = int(c.get("start", 1))                      # optional: render only frames start..frames
+          size = -(-(n - f0 + 1) // k); rows = []
           for i in range(k):
-              s = 1 + i * size; e = min(n, s + size - 1)
+              s = f0 + i * size; e = min(n, s + size - 1)
               if s <= e: rows.append({"i": i, "s": s, "e": e})
           print("matrix=" + json.dumps({"include": rows}))
           PY

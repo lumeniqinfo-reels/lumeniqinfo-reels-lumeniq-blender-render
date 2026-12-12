@@ -277,7 +277,7 @@ def vlerp(a, b, x): return Vector(a).lerp(Vector(b), x)
 
 def shot_cam(t):
     if t < S2:      # wide: Maya + phone, follower burst
-        x = eio(prog(t, S1, S2 - S1)); return vlerp((0.7, -7.6, 2.5), (0.5, -6.8, 2.45), x), vlerp((-0.7, 0, 2.9), (-0.65, 0, 2.8), x), 32, None
+        x = eo(prog(t, S1 - 0.4, S2 - S1 + 0.4)); return vlerp((0.6, -8.4, 2.4), (-0.35, -6.7, 2.65), x), vlerp((-0.8, 0, 3.0), (-0.8, 0, 3.15), x), 32, None
     if t < S3:      # over Maya's shoulder onto the grid
         x = eio(prog(t, S2, S3 - S2)); return vlerp((-3.2, -5.6, 3.6), (-2.5, -4.3, 3.35), x), vlerp((0.15, 0, 2.75), (0.05, 0, 2.85), x), 35, None
     if t < S4:      # close on the blurry top post, rack focus in
@@ -310,7 +310,9 @@ def pose(t):
     if t < S2:
         s = spring(t, -0.35, 12, 0.35)
         armL = 150 * s; armR = -150 * s
-        jump = 0.3 * math.sin(math.pi * prog(t, 0.0, 0.5)) if t < 0.5 else 0.0
+        hop = (t % 0.9677) / 0.4839                 # two hops per bar on the 124 bpm grid
+        jump = 0.28 * math.sin(math.pi * hop) if hop < 1 and t < S2 - 0.3 else 0.0
+        armL += 14 * math.sin(2 * math.pi * t / 0.4839); armR -= 14 * math.sin(2 * math.pi * t / 0.4839)
         mouth.scale = (1.0, 0.5, 1.3)       # "O" of surprise
         head.rotation_euler = (math.radians(-12 * s), 0, 0)
     elif t < S4:
@@ -369,8 +371,8 @@ def pose(t):
         e = tk['e']
         if t < S2 and t >= tk['t0']:
             u = t - tk['t0']
-            e.location = Vector((tk['vx'] * u, tk['y'], 4.9 + tk['vz'] * u - 0.55 * u * u))
-            s = 0.9 * eo(clamp(u / 0.25)) * (1 - clamp((t - (S2 - 0.25)) / 0.25))
+            e.location = Vector((0.15 + tk['vx'] * 0.8 * u, -0.5 + tk['y'], 3.4 + 2.2 * (tk['vz'] / 2.85) * u - 0.75 * u * u))
+            s = 1.25 * back(clamp(u / 0.3)) * (1 - clamp((t - (S2 - 0.2)) / 0.2))
             e.scale = (s, s, s); e.rotation_euler = (0, 0, tk['spin'] * u)
         elif t >= S6 and t >= tk['t6']:
             u = t - tk['t6']
